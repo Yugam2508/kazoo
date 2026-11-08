@@ -1,6 +1,6 @@
 # Kazoo — Rules
 
-The engine (`packages/engine/src/kazoo/rules.ts`) implements exactly this. Lines marked **(assumed)** are calls made where the rules weren't specified. Confirm or change them.
+The engine (`packages/engine/src/kazoo/rules.ts`) implements exactly this.
 
 ## Goal
 Have the **fewest points**. A–10 = 1–10, J = 11, Q = 12, **red K = 0**, **black K = 13**.
@@ -29,7 +29,8 @@ Have the **fewest points**. A–10 = 1–10, J = 11, Q = 12, **red K = 0**, **bl
 Each step can be skipped. Cards you look at are shown briefly, then hidden again.
 
 ## Matching (any time, by anyone, out of turn)
-- When a card is face up on the used pile, anyone can throw a card of the **same rank** onto it. The card can be their own or an opponent's. Red and black kings match each other.
+- When a card lands face up on the used pile, anyone can throw a card of the **same rank** onto it. The card can be their own or an opponent's. Red and black kings match each other.
+- **Matching window:** stays open from when a card lands on the pile until the **next player starts their turn** (draws, or calls Kazoo). Taking the face-up card opens a new window on the card thrown out. After the final turn of a round, the window is the 3-second last chance.
 - You can throw as many as you like, from as many players as you like. Three 6s can all go onto a 6.
 - **Matching an opponent's card:** after it goes onto the pile, you give that opponent one of your cards. You choose which one, but you can't look at it. It goes into their empty spot.
 - **Wrong match:** the card is shown to everyone and goes back where it was. The person who tried takes **1 penalty card** from the deck, face down and unseen.
@@ -39,7 +40,7 @@ Each step can be skipped. Cards you look at are shown briefly, then hidden again
 - On your turn, instead of acting, you can call **Kazoo**. Every other player gets **one more turn**, then all cards are revealed.
 - If your turn comes and you have **no cards**, it's an automatic Kazoo.
 - The caller's cards are **not** locked. Others can still swap or match them, and the caller can still match (the caller just gets no more turns).
-- **(assumed)** After the last turn there's a **3-second last-chance window** for matches before cards are revealed.
+- After the last turn there's a **3-second last-chance window** for matches before cards are revealed.
 
 ## Scoring
 - Let *c* be the caller's hand total.

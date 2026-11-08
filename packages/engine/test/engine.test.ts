@@ -295,18 +295,52 @@ describe("Kazoo & scoring", () => {
   it("caller's cards are NOT locked: caller can still match, others can match and swap them", () => {
     const m = started();
     rig(m, (s) => {
-      s.discard.push(c(4, "H"));
       s.hands.a![0] = c(4, "S");
       s.hands.a![1] = c(4, "C");
     });
     ok(m, "a", { type: "callKazoo" });
+    rig(m, (s) => s.deck.push(c(4, "D")));
+    ok(m, "b", { type: "drawDeck" });
+    ok(m, "b", { type: "playDrawn" }); // 4 on the pile
     ok(m, "a", { type: "match", target: "a", slot: 0 }); // caller matches own
     ok(m, "b", { type: "match", target: "a", slot: 1 }); // opponent matches caller's
     ok(m, "b", { type: "give", slot: 0 });
     rig(m, (s) => s.deck.push(c(11)));
-    ok(m, "b", { type: "drawDeck" });
-    ok(m, "b", { type: "playDrawn" });
-    ok(m, "b", { type: "swap", slot: 1, target: "a", targetSlot: 2 }); // swap with caller
+    ok(m, "c", { type: "drawDeck" });
+    ok(m, "c", { type: "playDrawn" });
+    ok(m, "c", { type: "swap", slot: 1, target: "a", targetSlot: 2 }); // swap with caller
+  });
+
+  it("matching stays open until the next player starts their turn", () => {
+    const m = started();
+    rig(m, (s) => {
+      s.deck.push(c(5, "D"));
+      s.hands.c![0] = c(5, "S");
+      s.hands.c![1] = c(5, "C");
+    });
+    ok(m, "a", { type: "drawDeck" });
+    ok(m, "a", { type: "playDrawn" }); // 5 played, b's turn now
+    expect(m.viewFor("c").matchOpen).toBe(true);
+    ok(m, "c", { type: "match", target: "c", slot: 0 }); // still open during b's turn, before b acts
+    ok(m, "b", { type: "drawDeck" }); // b starts their turn → closed
+    expect(m.viewFor("c").matchOpen).toBe(false);
+    bad(m, "c", { type: "match", target: "c", slot: 1 });
+    ok(m, "b", { type: "replace", slot: 0 }); // new card on the pile → open again
+    expect(m.viewFor("c").matchOpen).toBe(true);
+  });
+
+  it("taking the face-up card reopens matching on the card thrown out", () => {
+    const m = started();
+    rig(m, (s) => (s.hands.a![0] = c(9, "S")));
+    ok(m, "a", { type: "takeDiscard", slot: 0 });
+    expect(m.state.discard.at(-1)).toEqual(c(9, "S"));
+    expect(m.state.matchOpen).toBe(true);
+  });
+
+  it("calling Kazoo closes the current matching window", () => {
+    const m = started();
+    ok(m, "a", { type: "callKazoo" });
+    bad(m, "b", { type: "match", target: "b", slot: 0 });
   });
 
   it("no cards when your turn comes = automatic Kazoo", () => {

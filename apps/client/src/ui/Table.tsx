@@ -31,6 +31,11 @@ export function Table({ client, onExit }: { client: OnlineClient; onExit: () => 
     setPeekSel([]);
   }, [stageKey]);
 
+  // Disarm Match when the matching window closes.
+  useEffect(() => {
+    if (v && !v.matchOpen) setArmed(false);
+  }, [v?.matchOpen]);
+
   // Show each private reveal once, then tell the server we've seen it.
   useEffect(() => {
     if (!v?.reveal) return;
@@ -60,7 +65,7 @@ export function Table({ client, onExit }: { client: OnlineClient; onExit: () => 
   const needPeek = v.phase === "peek" && !v.peeked.includes(me);
   const peekNeed = Math.min(v.config.peekCount, v.hands[me]!.filter(Boolean).length);
   const canMatch =
-    (v.phase === "play" || v.phase === "lastCall") && !!v.discardTop && !v.owesGive;
+    (v.phase === "play" || v.phase === "lastCall") && !!v.discardTop && v.matchOpen && !v.owesGive;
 
   /** What tapping a given card does right now (null = nothing). */
   const slotAction = (owner: string, slot: number): SlotHandler => {

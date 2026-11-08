@@ -99,6 +99,11 @@ export interface KazooState {
   turn: number;
   stage: Stage;
   caller: PlayerId | null;
+  /**
+   * Matching window: opens when a card lands on the face-up pile, closes when the
+   * next player starts their turn (draws or calls Kazoo).
+   */
+  matchOpen: boolean;
   peeked: PlayerId[];
   reveals: Record<PlayerId, Reveal | null>;
   owesGive: Record<PlayerId, { to: PlayerId; toSlot: number } | null>;
@@ -140,6 +145,7 @@ export interface KazooView {
   discardCount: number;
   deckCount: number;
   caller: PlayerId | null;
+  matchOpen: boolean;
   peeked: PlayerId[];
   owing: PlayerId[];
   // ── private to `you` ──
@@ -197,6 +203,7 @@ function dealRound(s: KazooState, rng: Rng) {
     s.owesGive[p] = null;
   }
   s.discard = [s.deck.pop()!];
+  s.matchOpen = true;
   s.phase = "peek";
   s.peeked = [];
   s.caller = null;
@@ -281,6 +288,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
       turn: 0,
       stage: { kind: "start" },
       caller: null,
+      matchOpen: true,
       peeked: [],
       reveals: {},
       owesGive: {},
@@ -341,6 +349,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
     if (a.type === "match") {
       if (!s.players.includes(a.target)) return "Unknown player";
       if (s.discard.length === 0) return "Nothing to match";
+      if (!s.matchOpen) return "Too late — matching closed when the next turn started";
       if (!hasCard(s, a.target, a.slot)) return "No card there";
       return null;
     }
@@ -398,6 +407,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
         break;
 
       case "drawDeck":
+        s.matchOpen = false;
         s.stage = { kind: "holding", card: draw(s, rng)! };
         emit(s, { k: "draw", p });
         break;
@@ -407,6 +417,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
         const discarded = s.hands[p]![a.slot]!;
         s.hands[p]![a.slot] = took;
         s.discard.push(discarded);
+        s.matchOpen = true;
         emit(s, { k: "takeDiscard", p, slot: a.slot, took, discarded });
         endTurn(s);
         break;
@@ -417,6 +428,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
         const discarded = s.hands[p]![a.slot]!;
         s.hands[p]![a.slot] = held;
         s.discard.push(discarded);
+        s.matchOpen = true;
         emit(s, { k: "replace", p, slot: a.slot, discarded });
         endTurn(s);
         break;
@@ -425,6 +437,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
       case "playDrawn": {
         const card = (s.stage as Extract<Stage, { kind: "holding" }>).card;
         s.discard.push(card);
+        s.matchOpen = true;
         emit(s, { k: "play", p, card });
         const steps = POWERS[card.rank];
         if (steps) s.stage = { kind: "power", card, steps: [...steps] };
@@ -458,6 +471,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
 
       case "callKazoo":
         s.caller = p;
+        s.matchOpen = false;
         emit(s, { k: "kazoo", p, auto: false });
         endTurn(s);
         break;
@@ -536,6 +550,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
       discardCount: s.discard.length,
       deckCount: s.deck.length,
       caller: s.caller,
+      matchOpen: s.matchOpen,
       peeked: s.peeked,
       owing: s.players.filter((p) => s.owesGive[p]),
       held: isCurrent && st.kind === "holding" ? st.card : null,
