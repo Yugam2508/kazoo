@@ -292,20 +292,21 @@ describe("Kazoo & scoring", () => {
     expect(m.state.lastRound).toMatchObject({ callerWon: false, points: { a: 25, b: -2, c: 0 } });
   });
 
-  it("caller's cards are locked from matches and swaps", () => {
+  it("caller's cards are NOT locked: caller can still match, others can match and swap them", () => {
     const m = started();
     rig(m, (s) => {
       s.discard.push(c(4, "H"));
       s.hands.a![0] = c(4, "S");
+      s.hands.a![1] = c(4, "C");
     });
     ok(m, "a", { type: "callKazoo" });
-    bad(m, "b", { type: "match", target: "a", slot: 0 });
-    bad(m, "a", { type: "match", target: "a", slot: 0 });
+    ok(m, "a", { type: "match", target: "a", slot: 0 }); // caller matches own
+    ok(m, "b", { type: "match", target: "a", slot: 1 }); // opponent matches caller's
+    ok(m, "b", { type: "give", slot: 0 });
     rig(m, (s) => s.deck.push(c(11)));
     ok(m, "b", { type: "drawDeck" });
     ok(m, "b", { type: "playDrawn" });
-    bad(m, "b", { type: "swap", slot: 0, target: "a", targetSlot: 1 });
-    ok(m, "b", { type: "swap", slot: 0, target: "c", targetSlot: 1 });
+    ok(m, "b", { type: "swap", slot: 1, target: "a", targetSlot: 2 }); // swap with caller
   });
 
   it("no cards when your turn comes = automatic Kazoo", () => {
@@ -329,8 +330,8 @@ describe("Kazoo & scoring", () => {
     ok(m, "b", { type: "match", target: "b", slot: 0 });
   });
 
-  it("game ends at the target score; lowest total wins", () => {
-    const m = started(["a", "b"], { targetScore: 10 });
+  it("game ends after the chosen number of rounds; lowest total wins", () => {
+    const m = started(["a", "b"], { rounds: 1 });
     setHands(m, { a: [c(1)], b: [c(12)] });
     ok(m, "a", { type: "callKazoo" });
     ok(m, "b", { type: "drawDeck" });
@@ -378,7 +379,7 @@ describe("fuzz: random full games", () => {
       const n = rng.int(2, 6);
       const players = Array.from({ length: n }, (_, i) => `p${i}`);
       const decks = rng.int(1, 2);
-      const m = new Match(Kazoo, players, `g${g}`, { ...Kazoo.defaultConfig, decks, targetScore: 60 });
+      const m = new Match(Kazoo, players, `g${g}`, { ...Kazoo.defaultConfig, decks, rounds: rng.int(1, 4) });
       let steps = 0;
       while (!m.outcome) {
         if (++steps > 20_000) throw new Error(`game ${g} did not finish`);

@@ -38,7 +38,7 @@ Each step can be skipped. Cards you look at are shown briefly, then hidden again
 ## End of round
 - On your turn, instead of acting, you can call **Kazoo**. Every other player gets **one more turn**, then all cards are revealed.
 - If your turn comes and you have **no cards**, it's an automatic Kazoo.
-- **(assumed)** After calling, the caller's cards are **locked**. Nobody can swap them or match them, including the caller.
+- The caller's cards are **not** locked. Others can still swap or match them, and the caller can still match (the caller just gets no more turns).
 - **(assumed)** After the last turn there's a **3-second last-chance window** for matches before cards are revealed.
 
 ## Scoring
@@ -48,5 +48,5 @@ Each step can be skipped. Cards you look at are shown briefly, then hidden again
 - **If the deck runs out:** the used pile is shuffled into a new deck, leaving its top card face up.
 
 ## Game end
-- Play rounds until someone's total reaches the **target score (assumed: default 100; the host can choose 50–200)**. The lowest total wins.
+- The host chooses the **number of rounds** (1–20, default 5). After the last round, the **lowest total wins**. Ties share the win.
 - The starting player rotates each round.

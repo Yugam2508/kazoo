@@ -25,8 +25,8 @@ describe("RoomManager", () => {
 
     rm.startGame(b.s); // not host
     expect(b.last("error")!.message).toMatch(/host/);
-    rm.startGame(a.s, { targetScore: 50, decks: 99 });
-    expect(a.last("room")!.room!.config).toMatchObject({ targetScore: 50, decks: 1 });
+    rm.startGame(a.s, { rounds: 3, decks: 99 });
+    expect(a.last("room")!.room!.config).toMatchObject({ rounds: 3, decks: 1 });
 
     for (const c of [a, b]) rm.action(c.s, { type: "peekInitial", slots: [0, 1] });
     expect(a.last("state")!.view.reveal!.items).toHaveLength(2);

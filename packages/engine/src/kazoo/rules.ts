@@ -36,7 +36,7 @@ export interface KazooConfig {
   decks: number; // number of 52-card decks shuffled together
   handSize: number; // cards dealt per player
   peekCount: number; // cards you may look at before the first turn
-  targetScore: number; // game ends when anyone's total reaches this
+  rounds: number; // game length in rounds; lowest total after the last round wins
   callerPenalty: number; // points the caller takes if matched or beaten
   lastCallMs: number; // grace window for final matches after the last turn
 }
@@ -249,7 +249,7 @@ function scoreRound(s: KazooState) {
   }
   s.lastRound = { round: s.round, caller, callerWon, hands, handScores, points };
   emit(s, { k: "roundEnd" });
-  s.phase = s.players.some((p) => s.totals[p]! >= s.config.targetScore) ? "gameOver" : "roundOver";
+  s.phase = s.round >= s.config.rounds ? "gameOver" : "roundOver";
 }
 
 // ───────────────────────────── Definition ─────────────────────────────
@@ -263,7 +263,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
     decks: 1,
     handSize: 4,
     peekCount: 2,
-    targetScore: 100,
+    rounds: 5,
     callerPenalty: 25,
     lastCallMs: 3000,
   },
@@ -339,9 +339,7 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
     if (a.type === "give") return "You don't owe a card";
 
     if (a.type === "match") {
-      if (p === s.caller) return "You called Kazoo — your cards are locked";
       if (!s.players.includes(a.target)) return "Unknown player";
-      if (a.target === s.caller) return "The caller's cards are locked";
       if (s.discard.length === 0) return "Nothing to match";
       if (!hasCard(s, a.target, a.slot)) return "No card there";
       return null;
@@ -374,7 +372,6 @@ export const Kazoo: GameDefinition<KazooState, KazooAction, KazooView, KazooConf
         }
         if (step === "swap" && a.type === "swap") {
           if (a.target === p || !s.players.includes(a.target)) return "Pick an opponent's card";
-          if (a.target === s.caller) return "The caller's cards are locked";
           if (!hasCard(s, p, a.slot) || !hasCard(s, a.target, a.targetSlot)) return "Invalid cards";
           return null;
         }

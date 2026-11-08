@@ -8,7 +8,7 @@ export function Lobby({ client, onExit }: { client: OnlineClient; onExit: () => 
   const room = client.room;
   const isHost = room?.hostId === client.playerId;
   const [decks, setDecks] = useState(1);
-  const [target, setTarget] = useState(Kazoo.defaultConfig.targetScore);
+  const [rounds, setRounds] = useState(Kazoo.defaultConfig.rounds);
 
   return (
     <div className="panel">
@@ -40,17 +40,17 @@ export function Lobby({ client, onExit }: { client: OnlineClient; onExit: () => 
                 </select>
               </label>
               <label>
-                Game ends at
-                <select value={target} onChange={(e) => setTarget(Number(e.target.value))}>
-                  {[50, 75, 100, 150, 200].map((n) => (
+                Number of rounds
+                <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+                  {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
-                      {n} points
+                      {n} {n === 1 ? "round" : "rounds"}
                     </option>
                   ))}
                 </select>
               </label>
               <button
-                onClick={() => client.startGame({ decks, targetScore: target })}
+                onClick={() => client.startGame({ decks, rounds })}
                 disabled={room.players.length < Kazoo.minPlayers}
               >
                 {room.players.length < Kazoo.minPlayers ? "Need 2+ players" : "Start game"}

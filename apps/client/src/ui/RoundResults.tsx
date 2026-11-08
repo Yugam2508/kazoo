@@ -23,7 +23,7 @@ export function RoundResults(props: {
     <div className="overlay">
       <div className="results">
         <h2>
-          {over ? winnerLine(ranked.filter((p) => v.totals[p] === best).map(name)) : `Round ${r.round}`}
+          {over ? winnerLine(ranked.filter((p) => v.totals[p] === best).map(name)) : `Round ${r.round} of ${v.config.rounds}`}
         </h2>
         <p className="hint">
           {name(r.caller)} called Kazoo{" "}
@@ -57,7 +57,9 @@ export function RoundResults(props: {
             ))}
           </tbody>
         </table>
-        <p className="hint">Game ends when someone reaches {v.config.targetScore}. Lowest total wins.</p>
+        <p className="hint">
+          {over ? "Final standings." : `Round ${r.round} of ${v.config.rounds}. Lowest total after the last round wins.`}
+        </p>
         {over ? (
           <div className="row">
             {props.isHost && <button onClick={props.onPlayAgain}>Play again</button>}

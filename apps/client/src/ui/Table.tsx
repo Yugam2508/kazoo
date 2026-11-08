@@ -60,13 +60,12 @@ export function Table({ client, onExit }: { client: OnlineClient; onExit: () => 
   const needPeek = v.phase === "peek" && !v.peeked.includes(me);
   const peekNeed = Math.min(v.config.peekCount, v.hands[me]!.filter(Boolean).length);
   const canMatch =
-    (v.phase === "play" || v.phase === "lastCall") && !!v.discardTop && v.caller !== me && !v.owesGive;
+    (v.phase === "play" || v.phase === "lastCall") && !!v.discardTop && !v.owesGive;
 
   /** What tapping a given card does right now (null = nothing). */
   const slotAction = (owner: string, slot: number): SlotHandler => {
     if (!v.hands[owner]![slot]) return null;
     if (armed) {
-      if (owner === v.caller) return null;
       return () => {
         setArmed(false);
         act({ type: "match", target: owner, slot });
@@ -88,7 +87,7 @@ export function Table({ client, onExit }: { client: OnlineClient; onExit: () => 
       if (st.step === "peekOther" && owner !== me) return () => act({ type: "peekOther", target: owner, slot });
       if (st.step === "swap") {
         if (owner === me) return () => setSwapMine(slot === swapMine ? null : slot);
-        if (swapMine !== null && owner !== v.caller)
+        if (swapMine !== null)
           return () => act({ type: "swap", slot: swapMine, target: owner, targetSlot: slot });
       }
     }
@@ -137,7 +136,7 @@ export function Table({ client, onExit }: { client: OnlineClient; onExit: () => 
         <button className="ghost" onClick={onExit}>
           ← Leave
         </button>
-        <span className="round">Round {v.round}</span>
+        <span className="round">Round {v.round} of {v.config.rounds}</span>
         <span className={`conn ${client.status}`}>{client.status === "online" ? "" : client.status}</span>
       </header>
 

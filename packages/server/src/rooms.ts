@@ -198,7 +198,7 @@ export class RoomManager {
 /** Host-adjustable settings, clamped to sane ranges. */
 const LIMITS: Partial<Record<keyof KazooConfig, [number, number]>> = {
   decks: [1, 3],
-  targetScore: [25, 500],
+  rounds: [1, 20],
   callerPenalty: [0, 100],
 };
 
