@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+apps/client/android/app/build/
+apps/client/android/.gradle/
+apps/client/ios/App/Pods/
+apps/client/src-tauri/target/
+apps/client/src-tauri/gen/
