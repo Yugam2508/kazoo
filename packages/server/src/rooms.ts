@@ -27,6 +27,7 @@ interface Room {
   members: PlayerId[];
   config: KazooConfig;
   match: KazooMatch | null;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
@@ -82,6 +83,7 @@ export class RoomManager {
       members: [s.playerId],
       config: { ...Kazoo.defaultConfig },
       match: null,
+      timer: null,
     });
     s.roomCode = code;
     this.broadcastRoom(code);
@@ -109,6 +111,7 @@ export class RoomManager {
     if (!room) return;
     room.members = room.members.filter((id) => id !== s.playerId);
     if (room.members.length === 0) {
+      if (room.timer) clearTimeout(room.timer);
       this.rooms.delete(code);
       return;
     }
@@ -128,15 +131,31 @@ export class RoomManager {
       return this.error(s, (e as Error).message);
     }
     this.broadcastRoom(room.code);
-    this.broadcastState(room);
+    this.afterChange(room);
   }
 
   action(s: Session, action: KazooAction) {
     const room = s.roomCode ? this.rooms.get(s.roomCode) : undefined;
     if (!room?.match) return this.error(s, "No game in progress");
+    if (!action || typeof action !== "object") return this.error(s, "Bad action");
     const r = room.match.dispatch(s.playerId, action);
     if (!r.ok) return this.error(s, r.error);
+    // Acks only change the sender's own view.
+    if (action.type === "ackReveal") return this.sendState(room, s.playerId);
+    this.afterChange(room);
+  }
+
+  /** Broadcast and (re)schedule any SYSTEM timer the rules ask for. */
+  private afterChange(room: Room) {
     this.broadcastState(room);
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = null;
+    const t = room.match?.timer;
+    if (!t) return;
+    room.timer = setTimeout(() => {
+      room.timer = null;
+      if (room.match?.dispatchSystem(t.action).ok) this.afterChange(room);
+    }, t.delayMs);
   }
 
   private broadcastRoom(code: string) {
@@ -157,16 +176,18 @@ export class RoomManager {
   }
 
   private broadcastState(room: Room) {
+    for (const id of room.members) this.sendState(room, id);
+  }
+
+  private sendState(room: Room, id: PlayerId) {
     const m = room.match!;
-    for (const id of room.members) {
-      this.sessions.get(id)?.send?.({
-        t: "state",
-        view: m.viewFor(id), // each player only gets their own redacted view
-        activePlayers: m.activePlayers,
-        outcome: m.outcome,
-        seq: m.log.length,
-      });
-    }
+    this.sessions.get(id)?.send?.({
+      t: "state",
+      view: m.viewFor(id), // each player only gets their own redacted view
+      activePlayers: m.activePlayers,
+      outcome: m.outcome,
+      seq: m.log.length,
+    });
   }
 
   private error(s: Session, message: string) {
@@ -174,10 +195,18 @@ export class RoomManager {
   }
 }
 
+/** Host-adjustable settings, clamped to sane ranges. */
+const LIMITS: Partial<Record<keyof KazooConfig, [number, number]>> = {
+  decks: [1, 3],
+  targetScore: [25, 500],
+  callerPenalty: [0, 100],
+};
+
 function sanitizeConfig(c?: Partial<KazooConfig>): Partial<KazooConfig> {
   const out: Partial<KazooConfig> = {};
-  if (c && Number.isInteger(c.handSize) && c.handSize! >= 1 && c.handSize! <= 10) {
-    out.handSize = c.handSize;
+  for (const [k, [lo, hi]] of Object.entries(LIMITS) as [keyof KazooConfig, [number, number]][]) {
+    const v = c?.[k];
+    if (Number.isInteger(v) && v! >= lo && v! <= hi) out[k] = v;
   }
   return out;
 }

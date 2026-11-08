@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerMessage } from "@kazoo/engine";
 import { RoomManager } from "../src/rooms.js";
 
@@ -10,8 +10,11 @@ const client = (rm: RoomManager, name: string) => {
   return { s, inbox, last };
 };
 
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
 describe("RoomManager", () => {
-  it("runs a full online game with per-player hidden views", () => {
+  it("plays a round online: peek, turns, kazoo, last-call timer, scoring", () => {
     const rm = new RoomManager();
     const a = client(rm, "Ann");
     const b = client(rm, "Bob");
@@ -22,17 +25,28 @@ describe("RoomManager", () => {
 
     rm.startGame(b.s); // not host
     expect(b.last("error")!.message).toMatch(/host/);
-    rm.startGame(a.s, { handSize: 2 });
+    rm.startGame(a.s, { targetScore: 50, decks: 99 });
+    expect(a.last("room")!.room!.config).toMatchObject({ targetScore: 50, decks: 1 });
 
-    for (let i = 0; i < 4; i++) {
-      const view = a.last("state")!.view;
-      const mover = view.currentPlayer === a.s.playerId ? a : b;
-      const card = mover.last("state")!.view.yourHand[0]!;
-      rm.action(mover.s, { type: "play", cardId: card.id });
-    }
-    const final = a.last("state")!;
-    expect(final.outcome).not.toBeNull();
-    expect(final.seq).toBe(4);
+    for (const c of [a, b]) rm.action(c.s, { type: "peekInitial", slots: [0, 1] });
+    expect(a.last("state")!.view.reveal!.items).toHaveLength(2);
+    expect(b.last("state")!.view.reveal!.items.every((i) => i.owner === b.s.playerId)).toBe(true);
+    rm.action(a.s, { type: "ackReveal" });
+    expect(a.last("state")!.view.reveal).toBeNull();
+
+    rm.action(b.s, { type: "drawDeck" }); // not b's turn
+    expect(b.last("error")!.message).toMatch(/turn/);
+    rm.action(a.s, { type: "callKazoo" });
+    rm.action(b.s, { type: "drawDeck" });
+    expect(b.last("state")!.view.held).not.toBeNull();
+    expect(a.last("state")!.view.held).toBeNull();
+    rm.action(b.s, { type: "replace", slot: 0 });
+    expect(a.last("state")!.view.phase).toBe("lastCall");
+
+    vi.advanceTimersByTime(3000);
+    const v = a.last("state")!.view;
+    expect(v.phase).toBe("roundOver");
+    expect(v.lastRound!.caller).toBe(a.s.playerId);
   });
 
   it("lets a player reconnect into a running game", () => {

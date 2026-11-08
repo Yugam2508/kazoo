@@ -1,25 +1,11 @@
-import type { KazooAction, KazooView, Outcome, PlayerId } from "@kazoo/engine";
+import type { KazooView, Outcome, PlayerId } from "@kazoo/engine";
 
-/** What the game screen needs, regardless of local vs online play. */
+/** What the table screen needs. */
 export interface GameSnapshot {
   view: KazooView;
   activePlayers: PlayerId[];
   outcome: Outcome | null;
   names: Record<PlayerId, string>;
-}
-
-/**
- * The UI talks only to this interface, so the same board works for
- * pass-and-play, online, and (later) vs-bot games.
- */
-export interface GameSession {
-  readonly mode: "local" | "online";
-  snapshot(): GameSnapshot | null;
-  subscribe(fn: () => void): () => void;
-  act(action: KazooAction): void;
-  /** Error from the last action, if any. */
-  lastError(): string | null;
-  dispose(): void;
 }
 
 export class Emitter {

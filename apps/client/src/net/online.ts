@@ -6,7 +6,7 @@ import {
   type RoomInfo,
   type ServerMessage,
 } from "@kazoo/engine";
-import { Emitter, storage, type GameSession, type GameSnapshot } from "./session";
+import { Emitter, storage, type GameSnapshot } from "./session";
 
 export const DEFAULT_SERVER_URL =
   (import.meta.env.VITE_SERVER_URL as string | undefined) ??
@@ -19,13 +19,14 @@ export type ConnStatus = "connecting" | "online" | "offline";
  * and resumes the same seat via a resume token (survives app backgrounding
  * on mobile, flaky wifi, page reloads).
  */
-export class OnlineClient implements GameSession {
-  readonly mode = "online" as const;
+export class OnlineClient {
   status: ConnStatus = "connecting";
   playerId: string | null = null;
   room: RoomInfo | null = null;
   private snap: GameSnapshot | null = null;
   private err: string | null = null;
+  /** Timestamp of the last error, so the UI can show each one as a fresh toast. */
+  errAt = 0;
   private ws: WebSocket | null = null;
   private emitter = new Emitter();
   private retry = 0;
@@ -87,6 +88,7 @@ export class OnlineClient implements GameSession {
         break;
       case "error":
         this.err = m.message;
+        this.errAt = Date.now();
         break;
     }
     this.emitter.emit();
@@ -119,7 +121,6 @@ export class OnlineClient implements GameSession {
     this.send({ t: "startGame", config });
   }
 
-  // GameSession
   snapshot() {
     return this.snap;
   }

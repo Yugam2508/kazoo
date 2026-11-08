@@ -2,6 +2,9 @@ import type { Rng } from "./rng.js";
 
 export type PlayerId = string;
 
+/** Pseudo-player used for actions the server triggers itself (timers). */
+export const SYSTEM: PlayerId = "__system__";
+
 export interface SetupContext<Config> {
   /** Seat order. players[0] is seat 0. */
   players: readonly PlayerId[];
@@ -32,11 +35,21 @@ export interface GameDefinition<S, A, V, C = Record<string, never>> {
 
   setup(ctx: SetupContext<C>): S;
 
-  /** Players allowed to act right now (supports simultaneous turns). */
+  /**
+   * Players whose turn it is / who the game is waiting on (for UI).
+   * NOT an access check: games with out-of-turn actions (e.g. matching)
+   * enforce who may do what in `validate`.
+   */
   activePlayers(state: S): PlayerId[];
 
-  /** Return an error message if the action is illegal, else null. */
+  /** Return an error message if the action is illegal, else null. `player` may be SYSTEM. */
   validate(state: S, player: PlayerId, action: A): string | null;
+
+  /**
+   * Optional: an action the host should dispatch as SYSTEM after a delay
+   * (grace windows, turn timers). Re-evaluated after every action.
+   */
+  timer?(state: S): { action: A; delayMs: number } | null;
 
   /** Apply a validated action. */
   apply(state: S, player: PlayerId, action: A, rng: Rng): S;

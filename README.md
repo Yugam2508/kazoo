@@ -5,12 +5,12 @@ One TypeScript codebase → web/PWA, iOS, Android, Windows, macOS, Linux.
 ```
 packages/engine   Pure rules engine (no UI, no I/O). Runs identically on server, clients, tests, bots.
   src/core/         Generic: Match runner, seeded Rng, GameDefinition interface, replay
-  src/kazoo/        THE KAZOO RULES  ← currently a placeholder, to be replaced
+  src/kazoo/        The Kazoo rules (spec: RULES.md)
   src/protocol/     Client⇄server message types (shared so they can't drift)
 packages/server   Authoritative WebSocket server: rooms, join codes, reconnects, per-player hidden views
 apps/client       React + Vite app (the only UI code)
-  src/net/          GameSession interface: LocalGame (pass & play) and OnlineClient (server)
-  src/ui/           Screens; Board.tsx is placeholder UI for the placeholder rules
+  src/net/          OnlineClient: WebSocket connection, auto-reconnect, seat resume
+  src/ui/           Home, Lobby (host settings), Table (the game), RoundResults
   android/          Capacitor Android project (generated, open in Android Studio)
   capacitor.config.ts  iOS/Android wrapper config
   src-tauri/        Tauri desktop wrapper (Windows .msi/.exe, macOS .dmg, Linux)
@@ -22,7 +22,8 @@ apps/client       React + Vite app (the only UI code)
   `apply` is pure and all randomness goes through the seeded `Rng`, so any match can be replayed from `(seed, action log)`.
 - `view(state, player)` decides what each player can see. The server only ever sends a player their own view,
   so hidden information can't be read by inspecting network traffic.
-- The client never knows whether it's local or online — the board talks to a `GameSession`.
+- Matching is out-of-turn, so `validate` (not turn order) decides who may act. Races are settled by the order the server receives actions.
+- Timed things (the last-chance match window) are `timer()` requests from the rules; the server fires them as SYSTEM actions, so the rules stay pure and replayable.
 
 ## Run it
 

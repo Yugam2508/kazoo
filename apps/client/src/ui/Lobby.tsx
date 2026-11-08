@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Kazoo } from "@kazoo/engine";
 import type { OnlineClient } from "../net/online";
 import { useSubscribe } from "../net/useSession";
 
@@ -5,6 +7,8 @@ export function Lobby({ client, onExit }: { client: OnlineClient; onExit: () => 
   useSubscribe(client);
   const room = client.room;
   const isHost = room?.hostId === client.playerId;
+  const [decks, setDecks] = useState(1);
+  const [target, setTarget] = useState(Kazoo.defaultConfig.targetScore);
 
   return (
     <div className="panel">
@@ -25,9 +29,33 @@ export function Lobby({ client, onExit }: { client: OnlineClient; onExit: () => 
             ))}
           </ul>
           {isHost ? (
-            <button onClick={() => client.startGame()} disabled={room.players.length < 2}>
-              {room.players.length < 2 ? "Need 2+ players" : "Start game"}
-            </button>
+            <>
+              <h3>Settings</h3>
+              <label>
+                Decks
+                <select value={decks} onChange={(e) => setDecks(Number(e.target.value))}>
+                  <option value={1}>1 deck (52 cards)</option>
+                  <option value={2}>2 decks (104 cards)</option>
+                  <option value={3}>3 decks (156 cards)</option>
+                </select>
+              </label>
+              <label>
+                Game ends at
+                <select value={target} onChange={(e) => setTarget(Number(e.target.value))}>
+                  {[50, 75, 100, 150, 200].map((n) => (
+                    <option key={n} value={n}>
+                      {n} points
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                onClick={() => client.startGame({ decks, targetScore: target })}
+                disabled={room.players.length < Kazoo.minPlayers}
+              >
+                {room.players.length < Kazoo.minPlayers ? "Need 2+ players" : "Start game"}
+              </button>
+            </>
           ) : (
             <p className="hint">Waiting for host to start…</p>
           )}

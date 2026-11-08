@@ -1,4 +1,5 @@
 import { Rng } from "./rng.js";
+import { SYSTEM } from "./types.js";
 import type {
   DispatchResult,
   GameDefinition,
@@ -54,11 +55,19 @@ export class Match<S, A, V, C> {
     return this.game.view(this._state, player);
   }
 
+  /** Pending SYSTEM action the host should schedule, if any. */
+  get timer(): { action: A; delayMs: number } | null {
+    return this._outcome ? null : (this.game.timer?.(this._state) ?? null);
+  }
+
+  dispatchSystem(action: A): DispatchResult<S> {
+    return this.dispatch(SYSTEM, action);
+  }
+
   dispatch(player: PlayerId, action: A): DispatchResult<S> {
     if (this._outcome) return { ok: false, error: "Game is over" };
-    if (!this.players.includes(player)) return { ok: false, error: "Not in this match" };
-    if (!this.game.activePlayers(this._state).includes(player)) {
-      return { ok: false, error: "Not your turn" };
+    if (player !== SYSTEM && !this.players.includes(player)) {
+      return { ok: false, error: "Not in this match" };
     }
     const err = this.game.validate(this._state, player, action);
     if (err) return { ok: false, error: err };
