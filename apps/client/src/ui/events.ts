@@ -10,7 +10,9 @@ const STEP: Record<PowerStep, string> = {
 /** One friendly line for the table's activity feed. Card positions are 1-based. */
 export function describe(e: GameEvent, name: (id: string) => string): string {
   const n = (i: number) => `card ${i + 1}`;
-  const their = (p: string, target: string) => (target === p ? (name(p) === "You" ? "your" : "their") : `${name(target)}'s`);
+  // "your" when it's you, "their" for someone's own card, otherwise "Dad's".
+  const their = (p: string, target: string) =>
+    name(target) === "You" ? "your" : target === p ? "their" : `${name(target)}'s`;
   switch (e.k) {
     case "draw":
       return `${name(e.p)} drew a card`;

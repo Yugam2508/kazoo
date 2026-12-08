@@ -41,7 +41,7 @@ export function Results(props: {
       <p className="muted" style={{ margin: 0 }}>
         {r.callerWon
           ? `${caller} called Kazoo with the lowest hand.`
-          : `${caller} called Kazoo but ${beaten ? "was beaten" : "was matched"} — that's +${v.config.callerPenalty}.`}
+          : `${caller} called Kazoo but ${caller === "You" ? "were" : "was"} ${beaten ? "beaten" : "matched"} — that's +${v.config.callerPenalty}.`}
       </p>
 
       <div className="results-list">
