@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1b1033"/>
-  <path d="M96 236h190l118-70v180l-118-70H96z" fill="#ffcc33"/>
-  <circle cx="230" cy="236" r="26" fill="#1b1033"/>
+  <rect width="512" height="512" rx="112" fill="#000"/>
+  <g transform="rotate(-12 256 300)">
+    <rect x="132" y="118" width="170" height="238" rx="22" fill="#fbfbfd"/>
+    <text x="158" y="196" font-family="Helvetica, Arial, sans-serif" font-size="86" font-weight="700" fill="#111114">K</text>
+    <text x="164" y="250" font-family="Helvetica, Arial, sans-serif" font-size="56" fill="#e5484d">&#9829;&#xFE0E;</text>
+  </g>
+  <g transform="rotate(12 256 300)">
+    <rect x="212" y="136" width="170" height="238" rx="22" fill="#fbfbfd"/>
+    <rect x="221" y="145" width="152" height="220" rx="15" fill="none" stroke="#d6d6dc" stroke-width="2"/>
+    <g stroke="#d6d6dc" stroke-width="4" clip-path="inset(0)">
+      <path d="M226 190 l40 -40 M226 230 l80 -80 M226 270 l120 -120 M226 310 l144 -144 M226 350 l144 -144 M246 370 l124 -124 M286 370 l84 -84 M326 370 l44 -44"/>
+    </g>
+  </g>
 </svg>

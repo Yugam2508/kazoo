@@ -1,46 +1,45 @@
 import type { GameEvent, PowerStep } from "@kazoo/engine";
-import { cardLabel } from "./cards";
+import { cardLabel } from "./Card";
 
-const STEP_NAME: Record<PowerStep, string> = {
-  peekOwn: "look at own card",
-  peekOther: "look at an opponent's card",
-  swap: "swap",
+const STEP: Record<PowerStep, string> = {
+  peekOwn: "looking",
+  peekOther: "looking",
+  swap: "swapping",
 };
 
-/** Human-readable line for the public game log. Slots shown 1-based. */
+/** One friendly line for the table's activity feed. Card positions are 1-based. */
 export function describe(e: GameEvent, name: (id: string) => string): string {
-  const n = (i: number) => `#${i + 1}`;
+  const n = (i: number) => `card ${i + 1}`;
+  const their = (p: string, target: string) => (target === p ? (name(p) === "You" ? "your" : "their") : `${name(target)}'s`);
   switch (e.k) {
     case "draw":
-      return `${name(e.p)} drew from the deck`;
+      return `${name(e.p)} drew a card`;
     case "takeDiscard":
-      return `${name(e.p)} took ${cardLabel(e.took)} into ${n(e.slot)}, threw ${cardLabel(e.discarded)}`;
+      return `${name(e.p)} took the ${cardLabel(e.took)} and threw a ${cardLabel(e.discarded)}`;
     case "replace":
-      return `${name(e.p)} replaced ${n(e.slot)}, threw ${cardLabel(e.discarded)}`;
+      return `${name(e.p)} kept the card and threw a ${cardLabel(e.discarded)}`;
     case "play":
-      return `${name(e.p)} played ${cardLabel(e.card)}`;
+      return `${name(e.p)} played a ${cardLabel(e.card)}`;
     case "peekOwn":
-      return `${name(e.p)} looked at their ${n(e.slot)}`;
+      return `${name(e.p)} looked at ${their(e.p, e.p)} ${n(e.slot)}`;
     case "peekOther":
-      return `${name(e.p)} looked at ${name(e.target)}'s ${n(e.slot)}`;
+      return `${name(e.p)} looked at ${their(e.p, e.target)} ${n(e.slot)}`;
     case "swap":
-      return `${name(e.p)} swapped their ${n(e.slot)} with ${name(e.target)}'s ${n(e.targetSlot)}`;
+      return `${name(e.p)} swapped ${their(e.p, e.p)} ${n(e.slot)} with ${their(e.p, e.target)} ${n(e.targetSlot)}`;
     case "skip":
-      return `${name(e.p)} skipped (${STEP_NAME[e.step]})`;
-    case "match": {
-      const whose = e.target === e.p ? "their own" : `${name(e.target)}'s`;
+      return `${name(e.p)} skipped ${STEP[e.step]}`;
+    case "match":
       return e.ok
-        ? `${name(e.p)} matched ${whose} ${n(e.slot)} — ${cardLabel(e.card)}`
-        : `${name(e.p)} tried ${whose} ${n(e.slot)} — it was ${cardLabel(e.card)}! Penalty`;
-    }
+        ? `${name(e.p)} matched ${their(e.p, e.target)} ${cardLabel(e.card)}!`
+        : `${name(e.p)} guessed wrong — it was a ${cardLabel(e.card)}`;
     case "give":
-      return `${name(e.p)} gave their ${n(e.slot)} to ${name(e.to)} (now ${n(e.toSlot)})`;
+      return `${name(e.p)} gave ${name(e.to)} a card`;
     case "penalty":
-      return `${name(e.p)} took a penalty card (${n(e.slot)})`;
+      return `${name(e.p)} took a penalty card`;
     case "kazoo":
-      return e.auto ? `${name(e.p)} has no cards — automatic KAZOO!` : `${name(e.p)} called KAZOO!`;
+      return e.auto ? `${name(e.p)} ran out of cards — Kazoo!` : `${name(e.p)} called Kazoo!`;
     case "reshuffle":
-      return "Deck ran out — used pile reshuffled";
+      return "The deck ran out and was reshuffled";
     case "roundEnd":
       return "Round over";
   }

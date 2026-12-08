@@ -79,6 +79,18 @@ export interface MatchRecord<A, C> {
   log: LoggedAction<A>[];
 }
 
+/** A resumable point-in-time copy of a match (JSON-serialisable). */
+export interface MatchSnapshot<S, C> {
+  gameId: string;
+  seed: string;
+  players: PlayerId[];
+  config: C;
+  state: S;
+  rngState: number;
+  seq: number;
+  outcome: Outcome | null;
+}
+
 export type DispatchResult<S> =
   | { ok: true; state: S; outcome: Outcome | null }
   | { ok: false; error: string };

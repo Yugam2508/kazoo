@@ -1,58 +1,40 @@
-import { useEffect, useState } from "react";
-import { OnlineClient } from "./net/online";
-import { storage } from "./net/session";
+import { useEffect, useMemo, useState } from "react";
+import { KazooClient } from "./net/client";
 import { useSubscribe } from "./net/useSession";
+import { useToast } from "./ui/bits";
+import { Home, inviteCodeFromUrl } from "./ui/Home";
 import { Lobby } from "./ui/Lobby";
 import { Table } from "./ui/Table";
 
 export function App() {
-  const [client, setClient] = useState<OnlineClient | null>(null);
-  const [name, setName] = useState(() => storage.get("kazoo.name") ?? "");
-  const [code, setCode] = useState("");
+  // One connection for the app's lifetime (never disposed: survives StrictMode re-mounts).
+  const client = useMemo(() => new KazooClient(), []);
+  useSubscribe(client);
+  const [booting, setBooting] = useState(true);
+  const [toast, showToast] = useToast();
 
-  useEffect(() => storage.set("kazoo.name", name), [name]);
+  useEffect(() => {
+    // Back into the game this device was in (unless following an invite to a different one).
+    const invite = inviteCodeFromUrl();
+    const resume = invite ? Promise.resolve(false) : client.resume();
+    void resume.finally(() => setBooting(false));
+  }, [client]);
 
-  const exit = () => {
-    client?.leaveRoom();
-    client?.dispose();
-    setClient(null);
-  };
-  const connect = (then: (c: OnlineClient) => void) => {
-    const c = new OnlineClient(name.trim() || "Player");
-    then(c);
-    setClient(c);
-  };
+  useEffect(() => {
+    if (client.error) showToast(client.error.message, "bad");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client.error?.at]);
 
-  if (client) return <Online client={client} onExit={exit} />;
+  let screen;
+  if (booting) screen = <div className="splash">Kazoo</div>;
+  else if (client.room?.started && client.snapshot()) screen = <Table client={client} />;
+  else if (client.room) screen = <Lobby client={client} />;
+  else screen = <Home client={client} />;
 
   return (
-    <div className="panel">
-      <h1 className="logo">KAZOO</h1>
-      <label>
-        Your name
-        <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <button onClick={() => connect((c) => c.createRoom())}>Create room</button>
-      <div className="row">
-        <input
-          placeholder="ROOM CODE"
-          value={code}
-          maxLength={5}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-        />
-        <button disabled={code.length < 5} onClick={() => connect((c) => c.joinRoom(code))}>
-          Join
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Online({ client, onExit }: { client: OnlineClient; onExit: () => void }) {
-  useSubscribe(client);
-  return client.room?.started && client.snapshot() ? (
-    <Table client={client} onExit={onExit} />
-  ) : (
-    <Lobby client={client} onExit={onExit} />
+    <>
+      {screen}
+      {toast}
+    </>
   );
 }

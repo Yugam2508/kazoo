@@ -1,51 +1,67 @@
 # Kazoo
 
-One TypeScript codebase → web/PWA, iOS, Android, Windows, macOS, Linux.
+A card game of memory and nerve. One TypeScript codebase → web (installable on phones), Android, iOS, Windows, macOS, Linux.
+Rules: [RULES.md](RULES.md).
 
 ```
-packages/engine   Pure rules engine (no UI, no I/O). Runs identically on server, clients, tests, bots.
-  src/core/         Generic: Match runner, seeded Rng, GameDefinition interface, replay
-  src/kazoo/        The Kazoo rules (spec: RULES.md)
-  src/protocol/     Client⇄server message types (shared so they can't drift)
-packages/server   Authoritative WebSocket server: rooms, join codes, reconnects, per-player hidden views
+packages/engine   Pure rules engine (no UI, no I/O). Same code on the server, in the app and in tests.
+  src/core/         Generic: Match runner, seeded Rng, snapshots, GameDefinition interface, replay
+  src/kazoo/        The Kazoo rules
+  src/room/         Room lifecycle (lobby → game → results) as pure functions over JSON state
+  src/protocol/     App ⇄ server message types (shared so they can't drift)
+packages/api      The game server: request handler + Supabase Edge Function glue (edge.ts)
+supabase/
+  functions/kazoo/  GENERATED bundle of packages/api (what's deployed) — `pnpm build:function`
+  migrations/       Database: one row per room, service-role-only SQL functions
 apps/client       React + Vite app (the only UI code)
-  src/net/          OnlineClient: WebSocket connection, auto-reconnect, seat resume
-  src/ui/           Home, Lobby (host settings), Table (the game), RoundResults
-  android/          Capacitor Android project (generated, open in Android Studio)
-  capacitor.config.ts  iOS/Android wrapper config
-  src-tauri/        Tauri desktop wrapper (Windows .msi/.exe, macOS .dmg, Linux)
+  src/net/          KazooClient: requests to the server, live updates over Supabase Realtime
+  src/ui/           Home, Lobby, Table (the game), Results, How to play
+  src/dev/          Dev-only fixtures: any game situation offline, e.g. /?fixture=turn
+  api/keepalive.ts  Daily Vercel cron so the free Supabase project never pauses
+  android/, src-tauri/, capacitor.config.ts   Native wrappers (Android/iOS, desktop)
 ```
 
-## How the pieces fit
+## How it works
 
-- Rules are a `GameDefinition` (`setup`, `activePlayers`, `validate`, `apply`, `outcome`, `view`, optional `legalActions`).
-  `apply` is pure and all randomness goes through the seeded `Rng`, so any match can be replayed from `(seed, action log)`.
-- `view(state, player)` decides what each player can see. The server only ever sends a player their own view,
-  so hidden information can't be read by inspecting network traffic.
-- Matching is out-of-turn, so `validate` (not turn order) decides who may act. Races are settled by the order the server receives actions.
-- Timed things (the last-chance match window) are `timer()` requests from the rules; the server fires them as SYSTEM actions, so the rules stay pure and replayable.
+- **Rules** are a `GameDefinition` (`setup`, `validate`, `apply`, `view`, `outcome`, `timer`, `legalActions`). `apply` is pure
+  and all randomness comes from the seeded `Rng`, so a match can be saved, restored and replayed exactly.
+- **Server** (Supabase Edge Function `kazoo`): every change loads the room row, applies it with the pure room functions, and
+  commits only if nobody else changed the room meanwhile (optimistic concurrency — this settles simultaneous matches fairly).
+  Then each player is sent **their own** view over Realtime, on a private topic derived from their device's secret token.
+  Hidden cards never leave the server except to the player allowed to see them.
+- **App**: a request per tap; updates arrive live. Every update carries the whole view plus a version number, so missed or
+  out-of-order messages fix themselves; the app also re-syncs on wake, on reconnect and every 20 s.
+- **Timers** (the 3-second last-chance window) are scheduled by the function in the background; if one is ever lost, the
+  app nudges the server (`poke`).
 
-## Run it
+Live: website on Vercel (project `kazoo`), server + database + realtime on Supabase (project `kazoo`, Singapore).
 
-Requires Node 20+ and pnpm (`corepack enable`).
+## Develop
+
+Requires Node 20+ and pnpm.
 
 ```bash
 pnpm install
-pnpm dev            # server on :8787 + web client on :5173
-pnpm test           # engine + server tests
+pnpm dev               # app on http://localhost:5173 (talks to the live Supabase server)
+pnpm test              # engine + server tests (incl. randomized full games)
 pnpm typecheck
+pnpm build:function    # rebuild supabase/functions/kazoo/index.ts after changing packages/api or the engine
 ```
 
-### Web / PWA
-`pnpm --filter @kazoo/client build` → static files in `apps/client/dist`, host anywhere (Vercel, Netlify, Cloudflare Pages).
-Set `VITE_SERVER_URL=wss://your-server` at build time for production.
+Testing several players in one browser: add `?seat=a`, `?seat=b`, … to the URL — each gets its own identity.
+Design review without a server: `http://localhost:5173/?fixture=turn` (see `src/dev/fixtures.tsx` for all scenarios).
 
-### Android (Play Store)
+### Deploy
+- **Website**: push to `main` → Vercel builds `apps/client` automatically.
+- **Server**: `pnpm build:function`, then deploy `supabase/functions/kazoo` (Supabase CLI: `supabase functions deploy kazoo --no-verify-jwt`).
+- **Database**: SQL in `supabase/migrations/`.
+
+### Android (Play Store or a shared APK)
 Needs Android Studio.
 ```bash
 cd apps/client
 pnpm cap:sync        # build web + copy into native project
-pnpm cap:android     # opens Android Studio → run / build signed AAB
+pnpm cap:android     # opens Android Studio → run / build signed AAB/APK
 ```
 
 ### iOS (App Store)
@@ -56,20 +72,14 @@ npx cap add ios      # first time only
 pnpm cap:sync && pnpm cap:ios
 ```
 
-### Windows / macOS / Linux (Microsoft Store, Steam, direct download)
-Needs Rust (`rustup`) and, on Windows, the WebView2 runtime (preinstalled on Win 10/11).
+### Windows / macOS / Linux
+Needs Rust (`rustup`); on Windows the WebView2 runtime (preinstalled on Win 10/11).
 ```bash
 cd apps/client
 pnpm desktop:dev     # dev window
 pnpm desktop:build   # installers in src-tauri/target/release/bundle
 ```
-Build Windows installers on Windows (or in CI on a `windows-latest` runner).
 
-### Server
-`pnpm --filter @kazoo/server start` (`PORT` env var, default 8787). `GET /health` for health checks.
-Rooms live in memory for now; anything that runs a long-lived Node process works (Fly.io, Railway, Render, a VPS).
-
-## Before publishing
+## Before publishing to stores
 - Change `appId`/`identifier` from `com.kazoo.game` in `capacitor.config.ts` and `src-tauri/tauri.conf.json` to your own.
-- Replace the icon: drop a 1024×1024 PNG at `apps/client/icon-source.png` and run `pnpm tauri icon icon-source.png`.
-- Mobile devices can't reach `localhost` — point `VITE_SERVER_URL` at your machine's LAN IP or a deployed server.
+- Icons: `apps/client/icon-source.png` (1024×1024) → `pnpm tauri icon icon-source.png` for desktop; Android icons via Android Studio.

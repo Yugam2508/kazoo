@@ -406,6 +406,35 @@ describe("deck", () => {
   });
 });
 
+describe("snapshots", () => {
+  it("a match saved to JSON and restored every move plays out identically", () => {
+    for (let g = 0; g < 10; g++) {
+      const rng = Rng.fromSeed(`snap-${g}`);
+      const players = ["a", "b", "c"];
+      const cfg = { ...Kazoo.defaultConfig, rounds: 2 };
+      const live = new Match(Kazoo, players, `s${g}`, cfg);
+      let saved = JSON.stringify(live.toSnapshot());
+      for (let step = 0; step < 4000 && !live.outcome; step++) {
+        const restored = Match.restore(Kazoo, JSON.parse(saved));
+        if (live.timer && rng.next() < 0.3) {
+          expect(live.dispatchSystem(live.timer.action).ok).toBe(true);
+          expect(restored.dispatchSystem(restored.timer!.action).ok).toBe(true);
+        } else {
+          const p = rng.pick(players);
+          const acts = Kazoo.legalActions!(live.state, p);
+          if (!acts.length) continue;
+          const a = rng.pick(acts);
+          expect(live.dispatch(p, a).ok).toBe(true);
+          expect(restored.dispatch(p, a).ok).toBe(true);
+        }
+        expect(restored.state).toEqual(live.state);
+        expect(restored.seq).toBe(live.seq);
+        saved = JSON.stringify(restored.toSnapshot());
+      }
+    }
+  });
+});
+
 describe("fuzz: random full games", () => {
   it("conserves cards, never crashes, always terminates, and replays exactly", () => {
     for (let g = 0; g < 60; g++) {
